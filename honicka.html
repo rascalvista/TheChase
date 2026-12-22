@@ -2,7 +2,7 @@
 <html lang="cs"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#090f20"><meta name="apple-mobile-web-app-capable" content="yes">
-<title>The Chase 0.7 • Ruzyně III</title>
+<title>The Chase 0.8 • Ruzyně III</title>
 <style>
 *{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
@@ -657,13 +657,21 @@ function barrier(h,x,y,k,bright){
   rect(h.side*1.72*k,-k*1.26,.1*k,k*1.26,ink)
   beacon(h.side*1.72*k,-k*1.28,k,bright)
  }else{
- rect(-2*k,-.23*k,4*k,.27*k,ink)
- for(let s of [-1,1])rect((1.33*s-.24)*k,-.45*k,k*.48,k*.48,'#080e20')
- poly('#d4dbdf',-2*k,-.28*k,-2*k,-.87*k,-1.34*k,-.97*k,-.84*k,-1.48*k,.77*k,-1.48*k,1.3*k,-.97*k,2*k,-.86*k,2*k,-.28*k)
- for(let s of [-1,1])poly(ink,s*.05*k,-1.38*k,s*.7*k,-1.38*k,s*1.12*k,-k,s*.05*k,-k)
+ rect(-2*k,-.22*k,4*k,.25*k,'#101327')
+ poly('#a9bacc',-2*k,-.27*k,-2*k,-.87*k,-1.34*k,-.97*k,-.84*k,-1.48*k,.77*k,-1.48*k,1.3*k,-.97*k,2*k,-.86*k,2*k,-.28*k)
+ for(let s of [-1,1]){
+  poly(ink,s*.05*k,-1.39*k,s*.7*k,-1.39*k,s*1.12*k,-k,s*.05*k,-k)
+  poly('#415372',s*.1*k,-1.35*k,s*.55*k,-1.35*k,s*.77*k,-1.1*k,s*.1*k,-1.1*k)
+  rect((s*.53-.08)*k,-k*.92,.17*k,.055*k,ink)
+ }
  rect(-2*k,-k*.82,4*k,.34*k,'#1c478e')
  rect(-2*k,-k*.47,4*k,.06*k,'#e2cb3a')
- if(k>14)label('POLICIE',0,-k*.55,Math.floor(.29*k),milk,'center')
+ for(let a of [-1.76,-1.53,-1.3,.77,1,1.23])poly('#eaff61',a*k,-.52*k,(a+.13)*k,-.52*k,(a+.32)*k,-.8*k,(a+.19)*k,-.8*k)
+ rect(-1.99*k,-.83*k,.25*k,.2*k,'#ff4324');rect(1.7*k,-.83*k,.3*k,.16*k,milk)
+ for(let s of [-1,1])for(let [r,col] of [[.33,ink],[.22,'#8596a7'],[.15,'#364159'],[.06,'#bdc5d0']]){
+  c.fillStyle=col;c.beginPath();c.arc(s*1.33*k,-.3*k,r*k,0,7);c.fill()
+ }
+ if(k>14)label('POLICIE',0,-k*.54,Math.floor(.29*k),'#ffffff','center')
  beacon(0,-k*1.61,k,bright)
  }
  c.restore()
@@ -672,23 +680,109 @@ function rect(x,y,w,h,f){if(layer)return worldRect(x,y,w,h,f);c.fillStyle=f;c.fi
 function poly(f,...v){if(layer)return worldPoly(f,v);c.fillStyle=f;c.beginPath();for(let i=0;i<v.length;i+=2)c.lineTo(Math.round(v[i]),Math.round(v[i+1]));c.closePath();c.fill()}
 const ink='#0b1329',gold='#ffd379',milk='#ffedbe'
 function label(s,x,y,size=12,col=milk,align='left'){c.textAlign=align;c.font='bold '+size+'px monospace';c.fillStyle=ink;c.fillText(s,x+1,y+1);c.fillStyle=col;c.fillText(s,x,y)}
-function car(o,x,y,w,rear,light=false,braking=false){
- let police=o.police,body=o.color
+const model=(color,van,police)=>police?0:van?3:['#bd4a3e','#749cc0','#384059','#914746'].includes(color)?1:
+  ['#618e86','#e5e2cd','#aaa4a1','#394764'].includes(color)?2:0
+// Orthographic vehicle art. The same models supply front, rear and
+// light variants for traffic, the mirror and the parking lane.
+function car(o,x,y,w,front,light=false,braking=false){
+ const police=o.police,van=o.van
+ const kind=model(o.color,van,police)
+ const wagon=kind===2,coupe=kind===1
+ const h=[68,61,72,86][kind],roof=[32,29,36,41][kind]
+ const paint=police?'#c5d5e0':o.color
+ const dye=n=>'rgb('+[1,3,5].map(i=>Math.round(cl(parseInt(paint.slice(i,i+2),16)*n+(n>1?24:0),0,255))).join(',')+')'
+ const bright=dye(1.22),mid=dye(.76),shade=dye(.46),black='#080f20',chrome='#b9bbbc'
  c.save();c.translate(Math.round(x),Math.round(y));c.scale(w/100,w/100)
- poly(ink,-54,0,-42,-14,51,-13,84,0)
- for(let i of [-44,28])rect(i,-21,16,19,ink)
- let h=o.van?87:70
- poly(ink,-50,-11,-50,-36,-40,-h+6,-32,-h,32,-h,40,-h+6,50,-36,50,-11)
- poly(body,-49,-16,-49,-36,-38,-h+5,-30,-h+1,30,-h+1,38,-h+5,49,-36,49,-16)
- poly('#152138',-38,-39,-32,-h+8,31,-h+8,38,-39)
- poly('#455069',-35,-42,-31,-h+10,29,-h+10,30,-h+14,-26,-h+14)
- rect(-49,-31,98,17,ink);rect(-49,-16,98,3,'#ccc4a8');rect(-48,-13,96,2,'#555674')
- for(let j of [-1,1]){
- for(let l=0;l<3;l++)rect(j*(32+l*6)-2,-28,4,10,rear?milk:'#ff392c')
- rect(j*34-2,-10,5,3,'#aba8a3')}
- rect(-8,-16,16,5,milk)
- if(o.van)poly(ink,-42,-h+5,-34,-h+5,3,-33,-7,-33)
- if(police){rect(-49,-35,98,6,'#1744ac');if(braking&&!rear){rect(-47,-29,18,11,'#ff6c30');rect(29,-29,18,11,'#ff6c30')}rect(-25,-75,50,6,ink);for(let i of [-24,10]){rect(i,-78,14,9,light?'#95eaff':'#234aff');if(light)rect(i-8,-85,30,25,'#237aff66')}}
+ const pair=fn=>{for(let s of [-1,1]){c.save();c.scale(s,1);fn(s);c.restore()}}
+ poly('#0b1124c9',-53,-2,-44,-14,44,-14,71,-2,49,1,-45,1)
+ rect(-39,-17,78,11,black)
+ pair(()=>{
+  rect(29,-23,15,23,black);rect(31,-13,2,11,'#232a3d')
+  rect(40,-13,2,10,'#161f36')
+  rect(40,-42,14,4,black);rect(46,-45,9,6,mid);rect(47,-45,7,2,bright)
+  if(wagon){rect(27,-h-3,6,6,black);rect(27,-h-3,5,1,chrome)}
+ })
+ poly(black,-50,-12,-50,-34,-45,-41,-roof-5,-h+4,-roof,-h,roof,-h,roof+5,-h+4,45,-41,50,-34,50,-12,43,-7,-43,-7)
+ poly(shade,-48,-13,-48,-35,-43,-40,-roof-4,-h+5,-roof,-h+2,roof,-h+2,roof+4,-h+5,43,-40,48,-35,48,-13)
+ poly(paint,-47,-21,-47,-35,-42,-40,-roof,-h+3,roof,-h+3,42,-40,47,-35,47,-21)
+ rect(-roof,-h+2,roof*2,2,bright)
+ const top=-h+(van?9:6),base=van?-45:wagon?-36:-40
+ poly(black,-41,base,-roof,top,roof,top,41,base)
+ poly('#354461',-38,base-2,2-roof,top+2,roof-2,top+2,38,base-2)
+ poly('#687890',-37,base-3,3-roof,top+2,roof-3,top+2,roof-4,top+4,-14,top+4,-27,base-3)
+ rect(-35,base-4,70,2,'#192436')
+ pair(s=>{
+  rect(12,base-10,12,8,'#152339');rect(14,base-12,9,3,'#1e2b42')
+  if(front&&s===1){rect(16,base-15,8,10,'#141828');rect(20,base-12,5,5,'#916253')}
+ })
+ if(!front&&!van){rect(-10,top+2,20,2,braking?'#ff5426':'#92262d');if(wagon)rect(-3,base-4,22,2,black)}
+ if(!van){
+  poly(mid,-48,-30,-41,base,40,base,48,-30)
+  poly(paint,-44,-32,-37,base+1,36,base+1,44,-32)
+  rect(-44,-32,88,2,bright)
+  for(let s of [-1,1])line(30*s,base+1,35*s,-33,mid)
+  if(coupe&&!front){rect(-42,-40,84,3,black);rect(-41,-40,82,1,bright)}
+ }else{
+  rect(-43,-42,86,20,mid);rect(-42,-42,84,17,paint)
+  rect(-2,-h+4,4,62,shade);rect(-1,-h+5,2,60,bright)
+  rect(4,-39,8,3,black)
+  if(!front)for(let i of [-38,35]){rect(i,-64,4,5,chrome);rect(i,-37,4,5,chrome)}
+ }
+ pair(()=>{
+  rect(44,-35,2,15,mid);rect(47,-32,1,12,bright)
+  poly(bright,roof-2,-h+4,roof,-h+4,43,-40,41,-40)
+  rect(27,-33,14,1,'#fff2bda6')
+ })
+ if(police){
+  rect(-46,-40,92,16,'#194d9a')
+  pair(()=>{for(let i=0;i<3;i++){let x=22+8*i;poly('#eaff61',x,-25,x+5,-25,x+10,-39,x+5,-39)}})
+  c.fillStyle='#fff';c.font='900 10px sans-serif';c.textAlign='center';c.fillText('POLICIE',0,front?-31:-28,42)
+ }
+ rect(-48,-19,96,7,black);rect(-45,-18,90,2,chrome);rect(-44,-12,88,2,mid)
+ if(front){
+  rect(-46,-30,92,10,black)
+  for(let i=0;i<3;i++)rect(-21,-29+i*3,42,1,'#515964')
+  rect(-18,-16,36,6,black)
+ }else if(wagon||van){
+  rect(-36,-32,72,2,mid);rect(-32,-30,64,1,bright)
+  rect(-22,-29,7,2,chrome);rect(18,-29,11,2,shade)
+ }else if(coupe){rect(-48,-29,96,10,'#291729');rect(-40,-39,80,2,black)}
+ pair(s=>{
+  if(front){
+   poly('#ffe79f',25,-28,46,-28,44,-22,28,-22)
+   rect(30,-27,13,4,'#fffff6');rect(43,-27,3,5,'#ffb545');rect(32,-15,8,2,milk)
+   if(coupe)for(let l of [30,41]){
+    rect(l-5,-30,10,10,black);rect(l-4,-28,8,6,milk);rect(l-3,-29,6,8,'#ffffea')
+   }
+  }else{
+   const a=van||wagon?38:coupe?23:27,b=van?-42:wagon?-34:police?-25:-29
+   rect(a-1,b-1,48-a,-18-b,black)
+   rect(a,b,46-a,-19-b,braking?'#ff6941':'#c52331')
+   rect(a,b,46-a,3,braking?'#fff5b4':'#ff6238')
+   rect(a,-22,van?7:5,2,'#fff2c4')
+   if(coupe)for(let i of [30,39])rect(i,-29,2,10,black)
+   if(van||wagon)rect(38,b+5,8,4,'#ffb030')
+   rect(32,-14,7,2,'#fa5842');rect(30,-10,7,4,chrome);rect(31,-9,5,3,black)
+  }
+ })
+ rect(-3,police&&!front?-24:-28,6,4,chrome)
+ rect(-12,-19,24,8,black);rect(-11,-18,22,6,'#fff3cd');rect(-11,-18,3,6,'#335bca')
+ for(let i of [-6,-4,-1,2,5,7])rect(i,-17,1,4,'#464153')
+ if(police){
+  rect(-28,-h-7,56,8,black);rect(-24,-h-5,48,3,'#89a5c1')
+  pair(s=>{
+   let lit=light===(s>0)
+   rect(6,-h-7,21,6,lit?'#72eeff':'#234da6')
+   rect(8,-h-6,17,3,lit?'#ffffff':'#3371e3')
+   rect(14,-24,7,3,lit?'#a1f5ff':'#1768fa')
+   if(lit){
+    const glow=c.createRadialGradient(16,-h-4,0,16,-h-4,21)
+    glow.addColorStop(0,'#e1fffffa');glow.addColorStop(.34,'#249dff9f');glow.addColorStop(1,'#235bff00')
+    rect(-5,-h-25,42,42,glow)
+    rect(2,-h+5,31,2,'#68bdff');rect(25,-39,21,2,'#96edff')
+   }
+  })
+ }
  c.restore()
 }
 function line(x,y,u,v,col,w=1){
@@ -886,7 +980,7 @@ const lamp=stamp(96,196,()=>{
 })
 const blocks=Array.from({length:9},(_,i)=>stamp(156,116,()=>{
  let r=seed(91+i),f=['#98686a','#a47265','#805e6b','#5b526b','#a67a78','#855363','#c48364','#9f6b61','#b28073'][i]
- rect(0,12,156,104,f);rect(122,12,34,104,'#443451');rect(0,10,156,3,ink)
+ rect(0,12,156,104,f);rect(0,10,156,3,ink)
  for(let j=0;j<4;j++){let x=r()*130;rect(x,4,6,7,'#3a3042');rect(x-1,4,8,2,ink)}
  if(i>=6){rect(0,14,156,2,'#de9d73');rect(0,17,156,1,'#654757')}
  for(let a=0;a<11;a++)for(let b=0;b<5;b++){
@@ -1060,11 +1154,33 @@ function along(proj,z0,dir,z1,x1,z2,x2,base,h,art){
  }
  facade(sample(u),sample(v),base,h,art,u,v)
 }
-function frontage(items,proj,z0,dir,z,x,length,height,art,base=0){
+// Darker perpendicular walls use the same floor heights and cornices
+// as their street face. Bake them once, including the night shading.
+const sideWalls=new Map()
+function sideWall(art){
+ if(!sideWalls.has(art)){
+  sideWalls.set(art,stamp(art.width,art.height,()=>{
+   c.drawImage(art,0,0)
+   c.globalCompositeOperation='source-atop'
+   rect(0,0,art.width,art.height,'#1b183c65')
+   rect(0,0,3,art.height,'#18112d66')
+   rect(art.width-3,0,3,art.height,'#18112d66')
+  }))
+ }
+ return sideWalls.get(art)
+}
+function frontage(items,proj,z0,dir,z,x,length,height,art,base=0,depth=0){
  const d=dir*(z-z0),r=length/2
  if(d+r<2||d-r>205)return
  const a=x*dir<0?-r:r
- items.push([d+r*.75,()=>along(proj,z0,dir,z+a,x,z-a,x,base,height,art)])
+ items.push([d,()=>{
+  if(depth&&d-r>.8){
+   const near=z-dir*r
+   const outer=x+Math.sign(x)*depth
+   facade(proj(near,Math.min(x,outer)),proj(near,Math.max(x,outer)),base,height,sideWall(art))
+  }
+  along(proj,z0,dir,z+a,x,z-a,x,base,height,art)
+ }])
 }
 function building(proj,z,x,cos,sn){
  const bx=bend(z),sl=slope(z)
@@ -1484,7 +1600,7 @@ function europe(items,proj,z0){
   })
  }
  for(let z of [728,749,770,791,812,833,854,875,896,917,938,959,983,1004,1025,1046,1067,1088,1109,1130,1151,1172,1193,1214,1235,1256]){
-  frontage(items,proj,z0,1,z,17,21,15,flats[1])
+  frontage(items,proj,z0,1,z,17,21,15,flats[1],0,15)
  }
  for(let i of [1,0])monument(items,proj,z0,708+i*36,247,()=>drum(proj,708+i*36,25,14.7,18,afiAnnex))
  monument(items,proj,z0,664,252,()=>drum(proj,664,26,12.7,27,afiPanels,true))
@@ -1568,24 +1684,67 @@ const portico=stamp(58,72,()=>{
  }
 })
 const parkingColors=['#aaa4a1','#384059','#914746','#c2b9a2','#405877','#394764','#78605d']
+// A second face foreshortens independently as a vehicle passes the camera.
+const profiles=new Map()
+function prepareProfile(color,van=false,police=false){
+ const key=color+(van?'V':'')
+ if(profiles.has(key))return
+ const shape=model(color,van,police),long=shape>=2
+ const im=stamp(204,86,()=>{
+  const body=police?'#c5d5e0':color
+  const top=van?1:long?14:shape===1?25:18,b=van?4:long?14:45
+  poly('#0c1527',1,73,1,43,b,top,136,top,171,44,201,49,203,72)
+  poly(body,3,69,3,45,b+2,top+2,135,top+2,169,46,199,50,201,67)
+  rect(4,48,193,2,'#ffecb88c')
+  poly('#152138',b+1,43,b+8,top+6,133,top+6,162,43)
+  for(let l of [b+12,105])poly('#576580',l,top+7,l+15,top+7,l+4,42,l-8,42)
+  if(van){rect(5,6,95,40,body);rect(10,9,83,29,'#18244a44')}
+  rect(97,top+4,5,39,body)
+  if(police){
+   rect(4,47,193,15,'#1743a2')
+   for(let j of [16,34,52,133,151])poly('#eaff61',j,61,j+9,61,j+18,47,j+9,47)
+   c.fillStyle='white';c.font='bold 14px sans-serif';c.textAlign='center';c.fillText('POLICIE',99,60)
+  }
+  rect(4,64,195,5,'#18253f')
+  rect(5,48,8,11,'#ff5135');rect(190,51,9,6,milk)
+  for(let l of [58,105])rect(l,45,11,2,ink)
+  for(let x of [37,165]){
+   for(let [r,col] of [[17,'#0c1024'],[10,'#9b98a4'],[7,'#41465a'],[3,'#ccc4a8']]){
+    c.fillStyle=col;c.beginPath();c.arc(x,69,r,0,7);c.fill()
+   }
+  }
+  c.globalCompositeOperation='source-atop';rect(0,0,204,86,'#131a393f')
+ })
+ profiles.set(key,[im,stamp(204,86,()=>{c.translate(204,0);c.scale(-1,1);c.drawImage(im,0,0)})])
+}
+function flank(key,x,y,k,far,front=false){
+ const pair=profiles.get(key)
+ if(!pair)return
+ const [u,v,l]=far,sign=u<x?-1:1
+ const a=x+sign*k*.96,b=u+sign*l*.96
+ if((b-a)*sign<1||l<=0)return
+ const color=key.slice(0,7),kind=model(color,key.endsWith('V'),color==='#e9eef0')
+ const h=[1.40,1.26,1.49,1.78][kind],r=[.65,.59,.74,.85][kind]*sign
+ const f=front?.64:.52,roofX=a+(b-a)*f,roofY=y+(v-y)*f-h*(k+(l-k)*f)
+ // The roof and deck close the space between the two projected faces.
+ poly(ink,x,y-.12*k,a,y-.12*k,b,v-.17*l,b,v-.8*l,roofX,roofY,x,y-h*k)
+ poly(color,x,y-.45*k,a,y-.41*k,b,v-.3*l,b,v-.83*l,roofX,roofY+1,x,y-h*k+1)
+ poly(color,x-r*k,y-h*k,x+r*k,y-h*k,roofX,roofY,roofX-2*r*l,roofY)
+ line(x+r*k,y-h*k,roofX,roofY,'#ffdea6',1)
+ poly('#223453',x+r*k,y-h*k+2,a,y-.85*k,roofX,roofY+2)
+ const near=[a,y,k],end=[b,v,l]
+ const flip=(sign<0)!==front
+ facade(sign<0?end:near,sign<0?near:end,0,1.79,pair[+flip])
+}
+for(const color of parkingColors)prepareProfile(color)
 function parked(proj,z,n){
- const [x,y,k]=proj(z,6.65),[u,v,l]=proj(z+4.25,6.65)
- if(x-k>646||u-l>645||x+k<0||k<0)return
- const body=parkingColors[n%parkingColors.length],h=1.42+.2*(n%3===0)
- poly(ink,x-1.08*k,y+.07*k,u-l,v,u+l,v,x+1.5*k,y+.07*k)
- poly(body,x-.98*k,y-.21*k,u-l,v-.21*l,u-l,v-.97*l,u-.78*l,v-h*l,x-.74*k,y-h*k)
- poly('#182439',x-.77*k,y-1.02*k,u-.86*l,v-.86*l,u-.76*l,v-(h-.12)*l,x-.72*k,y-(h-.12)*k)
- line(x-.94*k,y-.7*k,u-.98*l,v-.7*l,'#232036',Math.max(1,.065*k))
- for(let a of [.16,.8]){
-  let s=k+(l-k)*a,r=x+(u-x)*a-s,q=y+(v-y)*a
-  rect(r,q-.35*s,.21*s,.41*s,ink)
- }
- poly(body,x-k,y-.2*k,x-k,y-.86*k,x-.74*k,y-h*k,x+.74*k,y-h*k,x+k,y-.86*k,x+k,y-.2*k)
- poly('#1c223b',x-.8*k,y-.86*k,x-.67*k,y-(h-.1)*k,x+.67*k,y-(h-.1)*k,x+.8*k,y-.86*k)
- rect(x-.6*k,y-(h-.12)*k,1.21*k,.09*k,'#64526a')
- rect(x-k,y-.37*k,2*k,.16*k,ink)
- for(let j of [-.97,.59])rect(x+k*j,y-.7*k,.38*k,.19*k,'#ad2f31')
- rect(x-.21*k,y-.58*k,.42*k,.12*k,'#e6bf96')
+ const color=parkingColors[n%parkingColors.length]
+ const [x,y,k]=proj(z,6.65)
+ if(k<=0)return
+ const far=proj(z+3.85,6.65)
+ if(far[0]-far[2]>645)return
+ flank(color,x,y,k,far)
+ sprite(parkedBack[n%parkingColors.length],x,y,k*2.28,k*1.56)
 }
 function archway(items,proj,z0){
  if(z0<3300||z0>3538)return
@@ -1610,23 +1769,14 @@ function archway(items,proj,z0){
 }
 function homes(items,proj,z0,dir){
  if(z0<2510||z0>3810)return
- for(let i=0;i<36;i++){
+ for(let i=0;i<31;i++){
   const z=2755+24*i
   if(z<z0-225||z>z0+225)continue
   const gap=i===4||i===11||i===18||i===24||i===31||i===32
-  if(dir>0&&i===0&&z>z0+16){
-   items.push([z-12-z0,()=>{
-    facade(proj(z-12,-36),proj(z-12,-19.8),0,15,glassCampus)
-    facade(proj(z-12,11.9),proj(z-12,29),0,16.9,flats[0])
-   }])
-  }
-  if(!gap)frontage(items,proj,z0,dir,z,11.9,24.08,16.9+1.3*sin(i*7),flats[i>22?i%2:((i*5)%6)])
+  if(!gap)frontage(items,proj,z0,dir,z,11.9,24.08,16.9+1.3*sin(i*7),flats[i>22?i%2:((i*5)%6)],0,16)
   if(i<31&&i!==12&&i!==18){
    let campus=i<5
-   frontage(items,proj,z0,dir,z,-19.8,24.1,campus?15:i>23?13.5:16.5,campus?glassCampus:flats[(i+3)%6])
-  }
-  if(dir>0&&i>0&&!gap&&[5,12,19,25].includes(i)&&z-12>z0+2){
-   items.push([z-12-z0,()=>facade(proj(z-12,11.9),proj(z-12,32),0,16.9+1.3*sin(i*7),flats[i%6])])
+   frontage(items,proj,z0,dir,z,-19.8,24.1,campus?15:i>23?13.5:16.5,campus?glassCampus:flats[(i+3)%6],0,16)
   }
   if(z>3480)continue
   for(let j=0;j<3;j++){
@@ -1635,15 +1785,13 @@ function homes(items,proj,z0,dir){
     items.push([d,()=>{if(dir>0)parked(proj,at,3*i+j);else{let [x,y,k]=proj(at,6.65);sprite(parkedFront[(3*i+j)%7],x,y,k*2.08)}}])
   }
  }
- frontage(items,proj,z0,dir,3494,12,14,16,flats[4])
- if(dir>0&&z0>3330&&z0<3533){
-  items.push([3535-z0,()=>facade(proj(3535,14),proj(3535,35),0,17,flats[0])])
- }
+ frontage(items,proj,z0,dir,3494,12,14,16,flats[4],0,14)
  for(let i=0;i<8;i++){
-  frontage(items,proj,z0,dir,3548+25*i,14,25.1,17,flats[i%3])
+  frontage(items,proj,z0,dir,3548+25*i,14,25.1,17,flats[i%3],0,17)
  }
  if(dir>0)archway(items,proj,z0)
 }
+const parkedBack=parkingColors.map(color=>stamp(110,75,()=>car({color},55,75,100,false)))
 const parkedFront=parkingColors.map(color=>stamp(110,75,()=>car({color},55,75,100,true)))
 // The white ribs of the office block fold across its mansard roof.
 function ribs(proj){
@@ -1716,10 +1864,7 @@ const townSquare=stamp(416,121,()=>{
 function square(items,proj,z0){
  if(z0<2100||z0>2744)return
  for(let [z,x] of [[2484,51],[2543,66],[2603,76],[2654,92],[2719,50],[2726,-60],[2661,-124],[2580,-141],[2510,-109]]){
-  monument(items,proj,z0,z,278,()=>{
-   let [u,v,k]=proj(z,x)
-   sprite(townSquare,u,v,k*73)
-  })
+  frontage(items,proj,z0,1,z,x,54,22,townSquare,0,21)
  }
  monument(items,proj,z0,2670,334,()=>ribs(proj))
  for(let [z,x] of [[2651,20],[2680,21],[2690,-29]]){
@@ -1845,7 +1990,7 @@ function reflected(items,proj,z0){
   const d=z0-z
   if(d<5||d>190||z>820&&z<970)continue
   const [x,y,k]=proj(z,-39)
-  items.push([d,()=>sprite(backs,x,y,23*k,k*35)])
+  frontage(items,proj,z0,-1,z,-32,23,35,backs,0,18)
  }
  for(let z of [613,664,709,741,911,1450,1503,1556,1609,2214,2491,2571,2670]){
   const d=z0-z
@@ -1894,6 +2039,7 @@ const barriers=Array.from({length:6},(_,i)=>stamp(240,110,()=>{
 }))
 const fleet=new Map()
 function vehicles(color,van,police){
+ prepareProfile(color,van,police)
  const count=police?4:1,frames=[]
  for(let i=0;i<2*count;i++){
   const im=stamp(174,100,()=>car({color,van,police},87,96,100,i>=count,!!(i&1),!!(i&2)))
@@ -2018,16 +2164,19 @@ function view(dir,pan=0){
  road(z0,base,a,f,dir,center,pan)
  let items=[]
  for(let i=Math.floor((z0-180)/6);i<=Math.ceil((z0+180)/6);i++){
- let z=i*6,d=(z-z0)*dir;if(d<2||d>178)continue
+ let z=i*6,d=(z-z0)*dir;if(d< -9||d>178)continue
  let round=abs(z-2580)<158,part=z>2738,tracks=z>474&&!round
  for(let side of [-1,1]){
   const right=side>0
-  let [x,y,k]=proj(z,right?18:-24)
+
   const around=right&&(z>535&&z<1280||z>1360&&z<1660||z>2080&&z<2260)
-  if(i%3===0&&z>506&&!round&&!part&&!around&&!(side<0&&z<1280)){
+  if(i%3===0&&z>506&&!round&&z<2730&&!around&&!(side<0&&z<1280)){
    const face=blocks[abs(i*29+side)%6]
-   items.push([d+1,()=>sprite(face,x,y,18*k,k*(10+2*sin(i)))])
+   const lot=Math.floor(i/9)
+   const setback=lot%3===0?2.3:0
+   frontage(items,proj,z0,dir,z,right?10.6+setback:-18.5-setback,17.4,12+2*sin(i),face,0,13)
   }
+  if(d<2)continue
   let [b,r,q]=proj(z,right?(part?8.33:6.25):-6.18)
   if(b<-q*3||b>640+q*3)continue
   const onLawn=!right&&z>3400&&z<3640
@@ -2069,6 +2218,7 @@ function view(dir,pan=0){
    const blink=sin(t*16)>0
    poly(blink?'#2460dc53':'#5345ec2e',x-k*.92,y,x+k*.94,y,x+1.66*k,y+k*.3,x-k*1.58,y+k*.3)
   }
+  if(d<48&&!(o.spin>0))flank(o.color+(o.van?'V':''),x,y,k,proj(o.z+dir*(o.van?4.65:4),o.x),rear)
   roadCar(o,x,y,k,rear)
  }])}
  landmarks(items,proj,z0,dir)
@@ -2260,7 +2410,7 @@ function title(){
  for(let n=0;n<3;n++)rect(84,58+10*n,177-32*n,4,'#e3624b')
  letters('CHASE',8,100,9,'#861f39');letters('CHASE',6,96,9,'#dd4938')
  letters('CHASE',5,92,9,grad(92,63,'#ffe389','#ff942f'));c.restore()
- label('V 0.7',615,343,10,milk,'right')
+ label('V 0.8',615,343,10,milk,'right')
 }
 // The three lobby shots and the end lettering come from Balík. The
 // four roof shots follow a different delivery on the same terrace.
