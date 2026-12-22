@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="cs"><head><meta charset="utf-8">
-<title>The Chase 0.10 • Ruzyně III</title>
+<title>The Chase 0.10.1 • Ruzyně III</title>
 <meta name="claude:search" content="The Chase is a pixel-art arcade car chase through Prague 6, from Ruzyně prison along Evropská to the garage of Hotel International. The player steers a green Mustang or a yellow van, earns nitro by close overtakes, shoves police cars into traffic, barriers and trams, and tries for a better grade, score and ghost time. Dusk colours, rear-view mirror, 16-bit music. Other names: honička, závodní hra, retro racing game.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#090f20"><meta name="apple-mobile-web-app-capable" content="yes">
@@ -161,7 +161,7 @@ main.poster #options button{flex:1 1 auto}
 </div>
 <script>
 'use strict'
-/* The Chase 0.10, built on 0.8. The route, its length, the buildings, the
+/* The Chase 0.10.1, built on 0.8. The route, its length, the buildings, the
    traffic and the barriers are the same; what changed is the chase itself.
 
    Where to tune it:
@@ -650,21 +650,36 @@ function contactsWithCars(prevZ){
   }
  }
 }
-// From alert level 4 a helicopter follows with a searchlight. The light lags
-// behind every move; whoever stays in it is reported and detention rises.
+// The beam commits to a lane. A clean dodge breaks contact for 4 s.
 function flight(dt){
  if(!heli){
   if(level>3&&p.z>420&&p.z<finish-560&&abs(p.z-cross)>170){
-   heli={x:p.x>0?-7:7,life:0,lit:0,out:0}
-   tell('heli',1);advise('heli','UHÝBEJ ZE SVĚTLA')
+   heli={x:p.x>0?-7:7,life:0,lit:0,out:0,search:0,hold:0,seen:0}
+   tell('heli',1);advise('heli','PŘED ČERVENOU ZMĚŇ PRUH')
   }
   return
  }
- heli.life+=dt
- if(p.z>finish-210)heli.out+=dt
- heli.x+=cl(p.x+1.9*sin(heli.life*1.15)-heli.x,-3.2*dt,3.2*dt)+heli.out*8*dt
- heli.lit=cl(heli.lit+(heli.life>1.5&&!heli.out&&abs(p.x-heli.x)<1.5?6:-4)*dt,0,1)
+ const h=heli
+ h.life+=dt
+ if(p.z>finish-210)h.out+=dt
+ if(h.out){h.x+=dt*8;h.lit=h.hold=0;return}
+ if(h.search>0){
+  h.search=Math.max(0,h.search-dt)
+  h.x+=cl(4.5*sin(1.6*h.search)-h.x,-2.5*dt,2.5*dt)
+  return
+ }
+ if(!h.seen)h.x+=cl(p.x-h.x,-2.35*dt,2.35*dt)
+ if(h.life<2)return
+ if(abs(p.x-h.x)<(h.seen?1.45:.65)){
+  h.seen=1
+  h.hold+=dt
+  h.lit=Math.min(1,h.hold/1.35)
+  if(h.hold<3.35)return
+ }else if(!h.seen)return
+ h.search=4
+ h.lit=h.hold=h.seen=0
 }
+function spotted(){return heli&&heli.lit>=1&&nearest<18&&!burning}
 
 // ---- The hotel entrance ---------------------------------------------------
 // The last 48 metres are two seconds of slow motion. Only a fresh
@@ -938,7 +953,12 @@ function update(dt){
  let pressure=locked||p.v<2.8&&nearest<7?1:nearest<13&&p.v<21?.72:nearest<9&&p.v<30?.3
   :nearest<8.5?.28+.05*level:nearest<22?-.12:-.6
  if(burning)pressure-=.25
- if(heli&&heli.lit>.5)pressure=Math.max(pressure,0)+.38
+ // At speed a trailing patrol needs time to box the player in.
+ if(heli&&!locked&&p.v>=30&&nearest<8.5){
+  pressure=.17-(burning?.25:0)
+  if(!heli.out&&heli.search>0)pressure-=.17
+ }
+ if(spotted())pressure=Math.max(pressure,.26)
  if(!caught)arrest=cl(arrest+(waiting?-.4:pressure)*dt,0,5)
  if(arrest>=5&&!caught){caught=t;slow=.55;burning=false;say('ZADRŽEN','#ff8770',9);tell('caught',1,true);fx('lose')}
  if(caught){if(t-caught>1.15){settle(false);panel('lost')}}
@@ -1290,7 +1310,7 @@ function panel(mode){
  }else if(mode==='lost'){
   tag=area(p.z)+'   /   '+Math.floor(p.z)+' M';heading='Zadržen'
   desc=locked?'Ze zátarasu hned vytoč do volného pruhu. S nitrem ho rovnou prorazíš.'
-   :heli&&heli.lit>.3?'Ve světle vrtulníku roste zadržení nejrychleji. Uhýbej ze strany na stranu.'
+   :heli&&heli.lit>.3?'Jakmile se světlo zastaví, změň pruh. Nitro taky zruší účinek reflektoru.'
    :'Hlídka na nárazníku zvedá zadržení. Vytlač ji, uhni, nebo jí ujeď s nitrem.'
   go='ZNOVU';more='MENU';secondary=()=>panel('home')
   if(result){showCard(result);listGoals(result.goals)}
@@ -3039,16 +3059,22 @@ function searchlight(proj){
  const enter=cl(heli.life/1.6,0,1),leave=heli.out,soft=enter*(1-cl(leave*1.6,0,1))
  const hx=486+34*sin(t*.63)+(1-enter)**2*300+leave*leave*420,hy=(tall?66:112)+7*sin(t*1.21)-leave*30
  const z=p.z+3.5,x=heli.x
+ const lost=heli.search>0,hot=spotted(),aiming=heli.seen&&!lost
  if(soft>.02){
+
   const ring=(a,b)=>{const v=[];for(let i=0;i<20;i++){const q=i*Math.PI/10,[u,w]=proj(z+b*sin(q),x+a*Math.cos(q));v.push(u,w)}return v}
   const outer=ring(2.05,3.3),[lx,ly]=proj(z,x-1.9),[rx]=proj(z,x+1.9)
-  opacity=Math.round(24*soft);poly('#fff1c0',hx-13,hy+15,hx-7,hy+15,rx,ly,lx,ly)
-  opacity=Math.round(54*soft);poly('#fff1c0',...outer)
-  opacity=Math.round(56*soft);poly('#fffbe6',...ring(1.45,2.3))
+  opacity=Math.round((lost?7:hot?46:24)*soft);poly(hot?'#ff7850':'#fff1c0',hx-13,hy+15,hx-7,hy+15,rx,ly,lx,ly)
+  opacity=Math.round((lost?12:54)*soft);poly(hot?'#ff7850':'#fff1c0',...outer)
+  opacity=Math.round((lost?14:76)*soft);poly(hot?'#ff5635':aiming?'#ffbf35':'#fffbe6',...ring(1.45,2.3))
   opacity=256
  }
  const span=[46,31,12,29][Math.floor(t*34)%4]
  worldSprite(chopper,hx,hy+20,92,40)
+ if(aiming||lost){
+  rect(hx-25,hy+22,50,5,ink)
+  rect(hx-24,hy+23,48*(lost?heli.search/4:heli.lit),3,lost?'#72efd1':hot?'#ff6748':'#ffce54')
+ }
  rect(hx+6-span,hy-20,span*2,1,'#cdd6df');rect(hx-46,hy-12+[0,3,6,2][Math.floor(t*41)%4],1,7,'#cdd6df')
  if(sin(t*11)>.2)rect(hx+30,hy+2,3,2,'#ff3b30')
 }
@@ -3497,7 +3523,7 @@ function poster(){
  for(let n=0;n<3;n++)rect(18*small+4,row1+2+n*small*2.4,26*unit-18*small-10-n*unit*2.5,small-1,'#e3624b')
  letters('CHASE',3,row2+8,unit,'#861f39');letters('CHASE',1,row2+4,unit,'#dd4938')
  letters('CHASE',0,row2,unit,grad(row2,7*unit,'#ffe389','#ff942f'));c.restore()
- label('V 0.10',462,B-6,10,milk,'right')
+ label('V 0.10.1',462,B-6,10,milk,'right')
 }
 const glyph={C:[31,31,24,24,24,31,31],H:[27,27,27,31,27,27,27],A:[14,31,27,31,31,27,27],S:[31,31,24,31,3,31,31],E:[31,31,24,30,24,31,31],T:[31,31,4,4,4,4,4]}
 function letters(str,x,y,unit,f){
@@ -3528,7 +3554,7 @@ function title(){
  for(let n=0;n<3;n++)rect(84,58+10*n,177-32*n,4,'#e3624b')
  letters('CHASE',8,100,9,'#861f39');letters('CHASE',6,96,9,'#dd4938')
  letters('CHASE',5,92,9,grad(92,63,'#ffe389','#ff942f'));c.restore()
- label('V 0.10',615,343,10,milk,'right')
+ label('V 0.10.1',615,343,10,milk,'right')
 }
 // The three lobby shots and the end lettering come from Balík. The
 // four roof shots follow a different delivery on the same terrace.
