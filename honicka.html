@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="cs"><head><meta charset="utf-8">
-<title>The Chase 0.12.0 • Ruzyně III</title>
+<title>The Chase 0.12.1 • Ruzyně III</title>
 <meta name="claude:search" content="The Chase is a pixel-art arcade car chase through Prague 6, from Ruzyně prison along Evropská to the garage of Hotel International. The player steers a green Mustang or a yellow van, earns nitro by close overtakes, shoves police cars into traffic, barriers and trams, and tries for a better grade, score and ghost time. Dusk colours, rear-view mirror, 16-bit music. Other names: honička, závodní hra, retro racing game.">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#090f20"><meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="The Chase">
@@ -17,7 +17,10 @@
 @supports(height:100dvh){:root{--h:calc(100dvh - var(--st) - var(--sb))}}
 *{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
-html{background:#080e1c}
+html{background:#080e1c;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html,body{overscroll-behavior:none}
+article,#tuning{overscroll-behavior:contain}
+main,main *{-webkit-user-drag:none}
 body{margin:0;background:#080e1c;display:grid;place-items:center;height:100vh;height:100dvh;padding:var(--st) var(--sr) var(--sb) var(--sl);color:#fff4d8;font-family:Arial,Helvetica,sans-serif;overflow:hidden}
 main{width:min(var(--w),calc(var(--h)*1.7777));container-type:inline-size;position:relative}
 canvas{display:block;width:100%;image-rendering:pixelated}
@@ -189,7 +192,7 @@ main.poster #options button{flex:1 1 auto}
 </div>
 <script>
 'use strict'
-/* The Chase 0.12.0, built on 0.8. The route, its length, the buildings, the
+/* The Chase 0.12.1, built on 0.8. The route, its length, the buildings, the
    traffic and the barriers are the same; what changed is the chase itself.
 
    Where to tune it:
@@ -1729,6 +1732,29 @@ onkeydown=e=>{
  if(state==='play')K[k]=true
 }
 onkeyup=e=>K[keys[e.key]||e.key.toLowerCase()]=false
+// The driving controls use Pointer Events, so block native touch gestures
+// there without swallowing click events on the pause, sound or menu buttons.
+const guard={capture:true,passive:false}
+function blockNative(e){if(e.cancelable)e.preventDefault()}
+for(const type of ['gesturestart','gesturechange','gestureend','dblclick','contextmenu','selectstart','dragstart']){
+ window.addEventListener(type,blockNative,guard)
+}
+function guardTouch(e){
+ const controls=e.target.closest?.('#nav,#turn')
+ const road=state==='play'&&!e.target.closest?.('#tools')
+ if(controls||road||e.touches.length>1)blockNative(e)
+}
+window.addEventListener('touchstart',guardTouch,guard)
+window.addEventListener('touchend',guardTouch,guard)
+window.addEventListener('touchmove',e=>{
+ if(e.touches.length>1||!e.target.closest?.('#tuning,#ui article'))blockNative(e)
+},guard)
+window.addEventListener('wheel',e=>{
+ if(e.ctrlKey||e.metaKey||state==='play')blockNative(e)
+},guard)
+window.addEventListener('keydown',e=>{
+ if(state==='play'&&(e.ctrlKey||e.metaKey)&&['+','=','-','_','0'].includes(e.key))blockNative(e)
+},guard)
 function finger(e){
  if(state!=='play')return
  const b=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-k]')
@@ -2070,7 +2096,8 @@ function stamp(w,h,paint,texture=true){
 }
 function sprite(im,x,y,w,h=w*im.height/im.width){
  if(layer)return worldSprite(im,x,y,w,h)
- if(x+w*.5<0||x-w*.5>640||y<0||y-h>360)return
+ // The poster is taller than the road and some draws are translated.
+ // Canvas clips to the actual transformed viewport. World sprites clip separately.
  c.drawImage(im,Math.round(x-w/2),Math.round(y-h),Math.round(w),Math.round(h))
 }
 // One framebuffer per camera. World coordinates still use the 640 x 360
@@ -4058,7 +4085,7 @@ function poster(){
  for(let n=0;n<3;n++)rect(18*small+4,row1+2+n*small*2.4,26*unit-18*small-10-n*unit*2.5,small-1,'#e3624b')
  letters('CHASE',3,row2+8,unit,'#861f39');letters('CHASE',1,row2+4,unit,'#dd4938')
  letters('CHASE',0,row2,unit,grad(row2,7*unit,'#ffe389','#ff942f'));c.restore()
- label('V 0.12.0',462,B-6,10,milk,'right')
+ label('V 0.12.1',462,B-6,10,milk,'right')
 }
 const glyph={C:[31,31,24,24,24,31,31],H:[27,27,27,31,27,27,27],A:[14,31,27,31,31,27,27],S:[31,31,24,31,3,31,31],E:[31,31,24,30,24,31,31],T:[31,31,4,4,4,4,4]}
 function letters(str,x,y,unit,f){
@@ -4089,7 +4116,7 @@ function title(){
  for(let n=0;n<3;n++)rect(84,58+10*n,177-32*n,4,'#e3624b')
  letters('CHASE',8,100,9,'#861f39');letters('CHASE',6,96,9,'#dd4938')
  letters('CHASE',5,92,9,grad(92,63,'#ffe389','#ff942f'));c.restore()
- label('V 0.12.0',615,343,10,milk,'right')
+ label('V 0.12.1',615,343,10,milk,'right')
 }
 // The three lobby shots and the end lettering come from Balík. The
 // four roof shots follow a different delivery on the same terrace.
