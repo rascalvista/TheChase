@@ -1,0 +1,25 @@
+{
+  "name": "The Chase",
+  "short_name": "The Chase",
+  "lang": "cs",
+  "id": "./honicka.html",
+  "start_url": "./honicka.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#080e1c",
+  "theme_color": "#090f20",
+  "icons": [
+    {
+      "src": "./appicon/mustang-192.png",
+      "type": "image/png",
+      "sizes": "192x192",
+      "purpose": "any"
+    },
+    {
+      "src": "./appicon/mustang-512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "any"
+    }
+  ]
+}
