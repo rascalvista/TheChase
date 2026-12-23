@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="cs"><head><meta charset="utf-8">
-<title>The Chase 0.12.2 • Ruzyně III</title>
+<title>The Chase 0.12.3 • Ruzyně III</title>
 <meta name="claude:search" content="The Chase is a pixel-art arcade car chase through Prague 6, from Ruzyně prison along Evropská to the garage of Hotel International. The player steers a green Mustang or a yellow van, earns nitro by close overtakes, shoves police cars into traffic, barriers and trams, and tries for a better grade, score and ghost time. Dusk colours, rear-view mirror, 16-bit music. Other names: honička, závodní hra, retro racing game.">
 <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#090f20"><meta name="apple-mobile-web-app-capable" content="yes">
@@ -192,7 +192,7 @@ main.poster #options button{flex:1 1 auto}
 </div>
 <script>
 'use strict'
-/* The Chase 0.12.2, built on 0.8. The route, its length, the buildings, the
+/* The Chase 0.12.3, built on 0.8. The route, its length, the buildings, the
    traffic and the barriers are the same; what changed is the chase itself.
 
    Where to tune it:
@@ -325,16 +325,36 @@ function shed(o,key){
  o[key]=true
  scatterPart(key,o,key==='door'||key==='beacon'?-side:side,key==='beacon'?1.7:key==='wheel'?.36:1)
 }
-function splitBarrier(g){
- if(!mod.street||g.split||g.spikes)return
- g.split=true;g.broken=t||.001
- const base={x:g.x,z:g.z,v:25}
- for(const side of [-1,1]){
-  for(const name of ['wheel','door','cone'])scatterPart(name,base,side,name==='wheel'?.35:.85)
+// A broadside impact moves one heavy car. An offset hit also turns it.
+function dislodge(g,actor){
+ if(g.body||g.spikes||(!mod.street&&actor!==p))return
+ const offset=cl((actor.x-g.x)/2,-1,1)
+ const side=g.lane|| (abs(offset)>.08?-Math.sign(offset):g.side)
+ const speed=cl(actor.v*.41,7,23)
+ g.broken=t||.001
+ const b=g.body={roadblock:true,police:true,color:'#e9eef0',x:g.x,z:g.z,y:0,
+  yaw:Math.PI/2,roll:0,pitch:0,spin:0,v:speed,hit:offset,hurtSide:side,
+  dx:side*speed*(.45+.21*abs(offset)),turn:(side*.34-offset*2.85)*speed/20}
+ if(actor===p)followCrash(b,3)
+ if(!mod.street)return
+ for(const s of [-1,1])scatterPart('cone',{x:g.x+s,z:g.z,v:speed*.61},s,.17,.7)
+ burst(g.z,g.x+offset*1.7,.26,9,'spark')
+}
+function slideBlock(b,dt){
+ if(b.spin>2.8)return
+ b.spin+=dt
+ const age=b.spin
+ b.roll=-.19*sin(age*15)*Math.exp(-age*3.9)
+ b.pitch=.08*b.hit*sin(age*12)*Math.exp(-age*4)
+ b.yaw+=b.turn*dt
+ b.x+=b.dx*dt;b.z+=b.v*dt
+ if(abs(b.x)>5.85){
+  b.x=Math.sign(b.x)*5.85;b.dx*=-.19;b.turn*=-.32;b.v*=.61
+  if(mod.street)burst(b.z,b.x,.12,6,'spark')
  }
- scatterPart('beacon',base,1,1.7)
- scatterPart('hood',base,-1,.86)
- burst(g.z,g.x,.8,11,'spark')
+ const drag=Math.max(0,1-dt*(1.12+age))
+ b.v*=drag;b.dx*=drag;b.turn*=1-1.6*dt
+ if(mod.street)skidTrail(b,false)
 }
 function dust(o,x,z,y,pitch=0){
  bits.push({x,z,y,vx:0,vz:1,vy:1.55,life:.95,s:.38,smoke:1.05,color:pitch?'#191a28':'#a7a3a2'})
@@ -459,7 +479,7 @@ function mirrorShot(){
  const x=o.x+(other?cl(other.x-o.x,-4,4)*join:0)
  const pull=smooth((age-.72)/1.2)
  const flip=smooth((abs(o.pitch||0)+.023*abs(o.pitchRate||0))/.8)
- const distance=8.55+(o.van?.9:0)+pair*2+pull*3.1+flip*2.05+6*smooth(1-left/.3)
+ const distance=8.55+(o.roadblock?2.45:0)+(o.van?.9:0)+pair*2+pull*3.1+flip*2.05+6*smooth(1-left/.3)
  const z=o.z+distance
  const cx=cl(x-3.5*shot.side,-3.65,3.65)
  const pan=-.83*(x-cx+bend(o.z)-bend(z)+distance*slope(z))*458/distance
@@ -514,6 +534,7 @@ function scenery(o){
  }
 }
 function aftermath(dt){
+ for(const h of gates)if(h.body)slideBlock(h.body,dt)
  if(chaos.shot&&t>=chaos.shot.end)chaos.shot=null
  for(const a of cars){
   if(!a.out||!a.debris||a.spin>3.7||abs(a.z-p.z)>105)continue
@@ -779,7 +800,7 @@ function tumble(o,dt){
   if(post<=next&&!chaos.falls.has(right?post:-post)&&streetLamp(post,right)&&abs(o.x-(right?(post>2738?8.33:6.25):-6.18))<1.18)breakAway(o,true)
   else{
    const g=gates.find(g=>!g.broken&&!g.spikes&&g.z>o.z&&g.z<=next&&abs(o.x-g.x)<2.4)
-   if(g){breakAway(o,false);if(g.done)splitBarrier(g)}
+   if(g){breakAway(o,false);if(g.done)dislodge(g,o)}
   }
  }
  o.y+=o.vy*dt;o.vy-=15*dt;o.roll+=o.rr*dt
@@ -959,7 +980,7 @@ function movePolice(dt){
   const car=traffic.find(a=>!a.out&&abs(a.z-o.z)<3.75&&abs(a.x-o.x)<1.64+thrown)
   if(car){civilianCrash(car,Math.sign(car.x-o.x)||1,Math.max(car.v,o.v*.6),'police');crash(o,'car');continue}
   const wall=gates.find(h=>!h.broken&&old<h.z&&o.z>=h.z&&abs(o.x-h.x)<2.47+thrown*.6)
-  if(wall){crash(o,'gate');if(wall.done)splitBarrier(wall)}
+  if(wall){crash(o,'gate');if(wall.done)dislodge(wall,o)}
  }
  if(units.some(o=>p.z-o.z>240)){units=units.filter(o=>p.z-o.z<=240);cars=[...units,...traffic]}
  else if(cars.length!==units.length+traffic.length)cars=[...units,...traffic]
@@ -1278,8 +1299,8 @@ function obstacles(){
    block.hit=true;run.hits++;flash=.23;punch=Math.sign(p.x-block.x)||1
    if(!block.spikes&&burning&&p.v>42){
     // Nitro turns the car into a battering ram.
-    block.broken=t;block.away=-punch;splitBarrier(block);run.broke++;p.v*=.7+.12*ride.mass;wear+=1;shake=.34;slow=.45
-    nitro=Math.max(0,nitro-.12);burst(gate.z,block.x,.8,22,'wreck')
+    dislodge(block,p);run.broke++;p.v*=.7+.12*ride.mass;wear+=1;shake=.34;slow=.45
+    nitro=Math.max(0,nitro-.12);fx('scrape')
     style(300,'PRORAŽENO!',{color:'#ffe27a',sec:1.4,side:-punch});tell('broke',1);fx('wreck');buzz([60,40,120])
    }else{
     shake=.32;skid=.45;dropChain();fx(block.spikes?'spike':'hit');buzz([45,30,80])
@@ -2564,9 +2585,16 @@ function forecourt(items,proj,z0){
   }])
  }
 }
-function landmarks(items,proj,z0,dir){
+function landmarks(items,proj,z0,dir,shot,action){
  for(let h of gates){
-  if(h.split)continue
+  if(h.body){
+   const b=h.body,d=(b.z-z0)*dir
+   if(d>(dir>0?5.9:3.1)&&d<160){
+    const group=shot&&shot.o===b?action:items
+    group.push([d,()=>rollingCar(b,...proj(b.z,b.x),dir<0)])
+   }
+   continue
+  }
   let d=(h.z-z0)*dir
   if(d<3||d>172)continue
   let [x,y,k]=proj(h.z,h.x)
@@ -2578,11 +2606,6 @@ function landmarks(items,proj,z0,dir){
    }
    const img=barriers[(h.spikes?h.side<0?2:4:0)+(sin(t*19)>0?1:0)]
    const unit=.91*k/50
-   if(h.broken){
-    const age=t-h.broken,lift=Math.max(0,4.6*age-6.5*age*age),far=1-Math.exp(-2.4*age)
-    tilted(img,x+h.away*4.4*far*k,y-37*unit-lift*k,unit,h.away*Math.min(age*6,Math.PI),120,62)
-    return
-   }
    worldSprite(img,x,y+11*unit,240*unit,110*unit)
    if(h.spikes&&k<8&&dir>0){
     rect(x-1.8*k,y-.14*k,k*3.6,1,ink)
@@ -3419,12 +3442,14 @@ function rollingCar(o,x,y,k,rear){
  const police=o.police,hurt=o.hurtSide||1
  const cr=Math.cos(o.roll),sr=sin(o.roll),cp=Math.cos(o.pitch),sp=sin(o.pitch),ca=Math.cos(o.yaw),sa=sin(o.yaw)
  const dir=rear?-1:1,F=rear?458:412-cl((p.v-32)*.65,0,18)
+ const inset=o.roadblock?0:L
  const lift=Math.max(H*.5+o.y,abs(cp)*(abs(cr)*H*.5+abs(sr)*W)+abs(sp)*L*.92)
  const parts=[]
  function point([a,b,d]){
+  if(o.roadblock&&a>0)a-=.29*cl(1-abs(d-o.hit*1.6)/2.8,0,1)
   b-=H*.5
   const side=a*cr+b*sr,up=b*cr-a*sr,z=d*cp+up*sp
-  const depth=dir*(z*ca-side*sa),q=F/(F/k+L+depth)
+  const depth=dir*(z*ca-side*sa),q=F/(F/k+inset+depth)
   const vx=320+(layer===crashLayer?layer.pan:0)
   return [vx+((x-vx)/k+side*ca+z*sa)*q,158+(2.55-lift-up*cp+d*sp)*q,depth]
  }
@@ -3437,7 +3462,7 @@ function rollingCar(o,x,y,k,rear){
   }])
  }
  const B=.91,A=o.van?-2.31:-.86,D=o.van?1.47:.57,R=W*.79,dark='#10182a'
- const Y=158+2.55*F/(F/k+L)
+ const Y=158+2.55*F/(F/k+inset)
  poly('#070d2180',x-k,Y,x+k,Y,x+1.5*k,Y+.21*k,x-k*1.5,Y+.21*k)
  panel3('#24293b',[-W,.18,-L],[W,.18,-L],[W,.18,L],[-W,.18,L],r=>{
   r('#101425',.1,.08,.8,.84);r('#66606a',.51,.1,.07,.8)
@@ -3477,6 +3502,13 @@ function rollingCar(o,x,y,k,rear){
    if(police){
    for(let j of [.025,.09,.82,.89])r('#dbfc4f',j,.34,.042,.46)
    r('#e9eef0',.35,.49,.28,.15)
+   if(o.roadblock&&s>0){
+    const u=.5+o.hit*.32
+    r('#182c4c',u-.106,.12,.19,.59)
+    r('#587493',u-.09,.21,.15,.41)
+    r('#b4c0c6',u-.085,.44,.12,.056)
+    r('#39445a',u-.06,.64,.103,.24)
+   }
    }else{r(skin.deep,.5,.24,.019,.75);r(skin.lit,.05,.82,.86,.06)}
    if(o.door&&s===-hurt)r(dark,.48,.23,.27,.77)
    for(const u of [.19,.81])for(const [size,col] of [[.35,'#0b1021'],[.21,'#8e98ab'],[.12,'#293048']]){
@@ -3679,7 +3711,7 @@ function view(dir,pan=0,shot=null){
  layer=shot?crashLayer:rear?rearLayer:tall?tallLayer&&tallLayer.height===tallRows?tallLayer:tallLayer=makeLayer(480,tallRows,1,1,rise,-80):frontLayer
  if(shot){
   layer.pan=pan
-  layer.offset=Math.round(81-layer.sy*(H+2.55*f/(shot.distance+2.4)))
+  layer.offset=Math.round((shot.o.roadblock?61:81)-layer.sy*(H+2.55*f/(shot.distance+2.4)))
  }
  paintSky(a-pan/170,shot?shot.o.z:p.z)
  road(z0,base,a,f,dir,center,pan)
@@ -3753,7 +3785,7 @@ function view(dir,pan=0,shot=null){
   }
   roadCar(o,x,y,k,rear,proj(o.z+dir*chassis(o).dims[0]/100,o.x))
  }])}
- landmarks(items,proj,z0,dir)
+ landmarks(items,proj,z0,dir,shot,action)
  if(state!=='story'&&!practice)effects(action,proj,z0,dir,rear)
  items.sort((a,b)=>b[0]-a[0]);for(let e of items)e[1]()
  if(shot){action.sort((a,b)=>b[0]-a[0]);for(const e of action)e[1]()}
@@ -4143,7 +4175,7 @@ function poster(){
  for(let n=0;n<3;n++)rect(18*small+4,row1+2+n*small*2.4,26*unit-18*small-10-n*unit*2.5,small-1,'#e3624b')
  letters('CHASE',3,row2+8,unit,'#861f39');letters('CHASE',1,row2+4,unit,'#dd4938')
  letters('CHASE',0,row2,unit,grad(row2,7*unit,'#ffe389','#ff942f'));c.restore()
- label('V 0.12.2',462,B-6,10,milk,'right')
+ label('V 0.12.3',462,B-6,10,milk,'right')
 }
 const glyph={C:[31,31,24,24,24,31,31],H:[27,27,27,31,27,27,27],A:[14,31,27,31,31,27,27],S:[31,31,24,31,3,31,31],E:[31,31,24,30,24,31,31],T:[31,31,4,4,4,4,4]}
 function letters(str,x,y,unit,f){
@@ -4174,7 +4206,7 @@ function title(){
  for(let n=0;n<3;n++)rect(84,58+10*n,177-32*n,4,'#e3624b')
  letters('CHASE',8,100,9,'#861f39');letters('CHASE',6,96,9,'#dd4938')
  letters('CHASE',5,92,9,grad(92,63,'#ffe389','#ff942f'));c.restore()
- label('V 0.12.2',615,343,10,milk,'right')
+ label('V 0.12.3',615,343,10,milk,'right')
 }
 // The three lobby shots and the end lettering come from Balík. The
 // four roof shots follow a different delivery on the same terrace.
