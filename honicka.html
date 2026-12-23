@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="cs"><head><meta charset="utf-8">
-<title>The Chase 0.10.1 • Ruzyně III</title>
+<title>The Chase 0.11.0 • Ruzyně III</title>
 <meta name="claude:search" content="The Chase is a pixel-art arcade car chase through Prague 6, from Ruzyně prison along Evropská to the garage of Hotel International. The player steers a green Mustang or a yellow van, earns nitro by close overtakes, shoves police cars into traffic, barriers and trams, and tries for a better grade, score and ghost time. Dusk colours, rear-view mirror, 16-bit music. Other names: honička, závodní hra, retro racing game.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#090f20"><meta name="apple-mobile-web-app-capable" content="yes">
@@ -161,7 +161,7 @@ main.poster #options button{flex:1 1 auto}
 </div>
 <script>
 'use strict'
-/* The Chase 0.10.1, built on 0.8. The route, its length, the buildings, the
+/* The Chase 0.11.0, built on 0.8. The route, its length, the buildings, the
    traffic and the barriers are the same; what changed is the chase itself.
 
    Where to tune it:
@@ -441,35 +441,81 @@ function skidOut(o,dt){
   o.dx*=-.2
  }
 }
-// A wreck: up, over, and along the road until it stops.
+// The loose car has no collision response against the player. A street
+// lamp or barrier can still catch it before it disappears into the mirror.
+function streetLamp(z,right){
+ const i=z/6,round=abs(z-2580)<158,around=right&&(z>535&&z<1280||z>1360&&z<1660||z>2080&&z<2260)
+ return i%4===0&&z>138&&(right||z<=3400||z>=3640)&&(!round||right&&i%8===0)&&(!around||i%8===0)
+}
+function popWreck(o){
+ if(o.fired)return
+ o.fired=true
+ burst(o.z,o.x,.6,13,'wreck')
+ for(let i=0;i<8;i++){
+  const a=i*2.4
+  bits.push({fire:true,x:o.x+.31*sin(a),z:o.z-.65+.4*Math.cos(a),y:.6+Math.random()*.55,
+   vx:1.35*sin(a),vz:o.v*.74-2,vy:1.6+Math.random()*2,life:.42-i*.014,s:i===0?1.32:.78})
+ }
+ if(abs(o.z-p.z)<38){fx('pop');shake=Math.max(shake,.13)}
+}
+function breakAway(o,post){
+ o.struck=true;o.v*=.54;o.dx=-Math.sign(o.x||1)*3.1
+ o.vy=o.van?2.45:3.2;o.turn*= -.45;o.pitchRate=post?5.4:3.7
+ o.rr*=.46
+ burst(o.z,o.x,.7,14,'wreck')
+ if(abs(o.z-p.z)<38)fx('hit')
+ if(post||o.ignite)popWreck(o)
+}
 function tumble(o,dt){
  o.spin+=dt
  o.v*=1-dt*(o.spin<.6?.1:1.5)
  o.x=cl(o.x+o.dx*dt,-7.2,7.2);o.dx*=1-dt*1.5
+ if(!o.struck&&o.spin<1.6&&o.v>14){
+  const next=o.z+o.v*dt,post=Math.ceil(o.z/24)*24,right=o.x>0
+  if(post<=next&&streetLamp(post,right)&&abs(o.x-(right?(post>2738?8.33:6.25):-6.18))<1.18)breakAway(o,true)
+  else if(gates.some(g=>!g.broken&&!g.spikes&&g.z>o.z&&g.z<=next&&abs(o.x-g.x)<2.4))breakAway(o,false)
+ }
  o.y+=o.vy*dt;o.vy-=15*dt;o.roll+=o.rr*dt
+ o.yaw+=o.turn*dt;o.pitch+=o.pitchRate*dt
+ o.turn*=1-dt*(o.y>0?.36:1.9)
  if(o.y<=0){
   o.y=0
-  if(o.vy<-1.6){o.vy*=-.36;o.rr*=.6;burst(o.z,o.x,.2,5,'spark')}else o.vy=0
-  if(!o.vy){const flatTo=Math.round(o.roll/Math.PI)*Math.PI;o.rr*=1-4*dt;o.roll+=(flatTo-o.roll)*dt*7}
+  if(o.vy<-1.6){
+   if(o.ignite&&!o.fired)popWreck(o)
+   o.vy*=-.36;o.rr*=.6;o.pitchRate*=.45;burst(o.z,o.x,.2,6,'spark')
+  }else o.vy=0
+  if(!o.vy){
+   for(const axis of ['pitch','roll'])o[axis]+=(Math.round(o[axis]/Math.PI)*Math.PI-o[axis])*dt*8
+   o.rr*=1-6*dt;o.pitchRate*=1-6*dt
+  }
  }
 }
-function wreck(o,dir){
+function wreck(o,dir,why){
  if(o.out)return
  dir=dir||Math.sign(o.x)||1
- o.out=true;o.spin=0;o.dx=dir*4.6;o.vy=4.9;o.y=.02;o.rr=dir*(5.5+o.id%3);o.cut=0
- // Thrown ahead rather than out of the picture, so the player sees it roll.
+ const hard=why==='nitro'||why==='gate'||why==='car'||why==='tram'
+ const skid=!hard&&why!=='edge'&&Math.random()<.48
+ const heavy=o.van?.76:1
+ o.out=true;o.spin=0;o.cut=0;o.y=.02;o.yaw=o.pitch=0
+ o.ignite=hard&&Math.random()<.36
+ o.struck=why==='gate'||why==='car'||why==='tram'
+ o.dx=dir*(skid?6.6:4.7);o.vy=skid?.9:(hard?5.45:4.85)*heavy
+ o.rr=dir*heavy*(skid?.48:hard?2.6:5.7+Math.random()*2)
+ o.pitchRate=hard?heavy*(4.6+Math.random()*1.7):0
+ o.turn=dir*(skid?8.4:1.25+Math.random()*2.2)*heavy
  if(abs(o.z-p.z)<15)o.v=Math.max(o.v,p.v+7.5)
  if(attack===o)attack=null
  burst(o.z,o.x,.9,18,'wreck');fx('wreck')
+ if(o.ignite&&o.struck)popWreck(o)
 }
 const causes={blows:'VYŘÍZENÝ!',edge:'MIMO SILNICI!',nitro:'NITREM Z CESTY!',car:'NAPÁLENÝ DO AUTA!',gate:'DO ZÁTARASU!',tram:'POD TRAMVAJ!'}
 // A patrol taken out by the player, by force or by a well-timed dodge.
 function down(o,why){
  if(o.out)return
- wreck(o,o.pushed)
+ wreck(o,o.pushed,why)
  run.down++;run.by[why]=(run.by[why]||0)+1;if(o.van)run.anton++
  arrest=Math.max(0,arrest-1.4);nextAttack=Math.max(t+1,nextAttack)
- style(worth[why]*(o.van?1.5:1),o.van&&(why==='blows'||why==='edge')?'ANTON JE NA STŘEŠE!':causes[why],
+ style(worth[why]*(o.van?1.5:1),o.van&&(why==='blows'||why==='edge')?'ANTON ZE HRY!':causes[why],
   {gain:tank.down,color:'#ffe27a',sec:1.5,side:Math.sign(o.x-p.x)})
  if(abs(o.z-p.z)<26){slow=.5;focus=o}
  buzz([40,40,90]);tell('down',.75)
@@ -478,7 +524,7 @@ function crash(o,why){
  if(why==='tram')o.pushed=1               // the tram carries it along
  // Whoever follows the player in front of a tram has been lured there.
  if(t-o.shoved<1.9||t-o.lunged<1.2||why==='tram'&&tramDone&&p.z-o.z<120)return down(o,why)
- wreck(o)
+ wreck(o,0,why)
 }
 function shove(o,dir){
  const power=1+ride.mass+(burning?1:0)
@@ -812,6 +858,7 @@ function burst(z,x,y,n,kind){
 function scatter(dt){
  for(const b of bits){
   b.life-=dt;b.z+=b.vz*dt;b.x+=b.vx*dt;b.y+=b.vy*dt
+  if(b.fire){b.vz*=1-3*dt;continue}
   if(b.smoke)b.s+=b.smoke*dt
   else{b.vy-=13*dt;if(b.y<0){b.y=0;b.vy*=-.4;b.vz*=.75;b.vx*=.7}}
  }
@@ -1008,6 +1055,7 @@ function fx(what){
  if(what==='hit'){tone(140,36,.44,.3,0,'triangle');gust(4200,240,.36,.26);clang(.035,3)}
  if(what==='spike'){tone(120,40,.3,.2,0,'triangle');gust(900,5200,.5,.13,'bandpass',1.4)}
  if(what==='slam'){tone(170,52,.2,.28,0,'triangle');gust(3000,420,.16,.2);clang(.03,2)}
+ if(what==='pop'){tone(92,24,.42,.33,0,'sine');gust(2100,110,.43,.32)}
  if(what==='wreck'){tone(120,30,.7,.34,0,'triangle');gust(5600,180,.75,.34);clang(.05,5);for(let i=0;i<5;i++)tone(2300+Math.random()*2600,1900,.12,.018,.1+i*.045)}
  if(what==='rush'){tone(130,950,.48,.06,0,'triangle');gust(500,5200,.5,.13,'bandpass',.9)}
  if(what==='swish')gust(900,3600,.2,.12,'bandpass',1.3)
@@ -2909,7 +2957,68 @@ function vehicles(color,van,police){
  }
  fleet.set(color+(van?'V':''),frames)
 }
+// Project a compact patrol mesh about its centre of mass during a tumble.
+function rollingCar(o,x,y,k,rear){
+ const L=o.van?2.47:2.38,H=o.van?2.04:1.47,W=o.van?1.02:.96
+ const cr=Math.cos(o.roll),sr=sin(o.roll),cp=Math.cos(o.pitch),sp=sin(o.pitch),ca=Math.cos(o.yaw),sa=sin(o.yaw)
+ const dir=rear?-1:1,F=rear?458:412-cl((p.v-32)*.65,0,18)
+ const lift=Math.max(H*.5+o.y,abs(cp)*(abs(cr)*H*.5+abs(sr)*W)+abs(sp)*L*.92)
+ const parts=[]
+ function point([a,b,d]){
+  b-=H*.5
+  const side=a*cr+b*sr,up=b*cr-a*sr,z=d*cp+up*sp
+  const depth=dir*(z*ca-side*sa),q=F/(F/k+L+depth)
+  return [320+((x-320)/k+side*ca+z*sa)*q,158+(2.55-lift-up*cp+d*sp)*q,depth]
+ }
+ function panel3(col,A,B,C,D,detail){
+  const pts=[A,B,C,D].map(point),depth=pts.reduce((a,b)=>a+b[2],0)
+  parts.push([depth,()=>{
+   function at(u,v){return [0,1].map(j=>(1-v)*(pts[0][j]*(1-u)+pts[1][j]*u)+v*(pts[3][j]*(1-u)+pts[2][j]*u))}
+   function patch(c,u,v,r,h){poly(c,...at(u,v),...at(u+r,v),...at(u+r,v+h),...at(u,v+h))}
+   patch(col,0,0,1,1);if(detail)detail(patch,at)
+  }])
+ }
+ const B=.91,A=o.van?-2.31:-.86,D=o.van?1.47:.57,R=W*.79,dark='#10182a'
+ const Y=158+2.55*F/(F/k+L)
+ poly('#070d2180',x-k,Y,x+k,Y,x+1.5*k,Y+.21*k,x-k*1.5,Y+.21*k)
+ panel3('#24293b',[-W,.18,-L],[W,.18,-L],[W,.18,L],[-W,.18,L],r=>{
+  r('#101425',.1,.08,.8,.84);r('#66606a',.51,.1,.07,.8)
+  for(const z of [.16,.78])r('#434858',0,z,1,.065)
+ })
+ panel3('#c9d6de',[-R,H,A],[R,H,A],[R,H,D],[-R,H,D],r=>{
+  r(dark,.1,.48,.8,.14);r('#348bea',.13,.5,.75,.1);r('#d6ffff',sin(t*16)>0?.18:.61,.5,.2,.1)
+ })
+ for(const s of [-1,1]){
+  const z=s*L,end=s<0?A:D,deck=s<0?(o.van?-2.42:-1.81):(o.van?2.13:1.47)
+  panel3('#abbecf',[-W,.18,z],[W,.18,z],[W,B,z],[-W,B,z],r=>{
+   r(dark,0,.08,1,.18);r(s<0?'#14509c':dark,.04,.34,.92,.52)
+   for(const a of [.04,.73]){r(s<0?'#ff3c22':'#fff3b1',a,.4,.23,.26);r('#d7ff60',a,.72,.23,.1)}
+   r('#f2e7ca',.38,.14,.24,.21)
+  })
+  panel3('#9daebd',[-W,B,z],[W,B,z],[W,B,deck],[-W,B,deck])
+  panel3('#c1ced5',[-W,B,deck],[W,B,deck],[R,H,end],[-R,H,end],r=>{
+   r(dark,.055,.05,.89,.87);r('#465469',.1,.56,.8,.28)
+   if(o.van&&s<0)r('#bbc9d0',.46,0,.08,1)
+  })
+  const back=o.van?-2.42:-1.81,front=o.van?2.13:1.47
+  panel3('#b3c2d3',[s*W,B,back],[s*W,B,front],[s*R,H,D],[s*R,H,A],r=>{
+   r(dark,.05,.06,.9,.85);r(o.van?'#8294a8':'#354866',.08,.14,.39,.69);r('#4d617b',.54,.14,.38,.69)
+  })
+  panel3('#afbecd',[s*W,.18,-L],[s*W,.18,L],[s*W,B,L],[s*W,B,-L],(r,at)=>{
+   r(dark,0,.04,1,.2);r('#164793',0,.28,1,.56)
+   for(let j of [.025,.09,.82,.89])r('#dbfc4f',j,.34,.042,.46)
+   r('#e9eef0',.35,.49,.28,.15)
+   for(const u of [.19,.81])for(const [size,col] of [[.35,'#0b1021'],[.21,'#8e98ab'],[.12,'#293048']]){
+    let v=[]
+    for(let i=0;i<12;i++)v.push(...at(u+size*Math.cos(i*Math.PI/6)/(2*L),.2+size*sin(i*Math.PI/6)/.73))
+    poly(col,...v)
+   }
+  })
+ }
+ parts.sort((a,b)=>b[0]-a[0]);for(const [,draw] of parts)draw()
+}
 function roadCar(o,x,y,k,rear,far){
+ if(o.police&&o.out&&k>4)return rollingCar(o,x,y,k,rear)
  const w=k*2.08
  if((x+w<0&&far[0]+far[2]<0)||(x-w>640&&far[0]-far[2]>640))return
  const key=o.color+(o.van?'V':'')
@@ -3031,7 +3140,16 @@ function effects(items,proj,z0,dir,rear){
   if(d<1.6||d>90)continue
   const [x,y,k]=proj(b.z,b.x),s=cl(b.s*k,1,b.smoke?52:11)
   items.push([d,()=>{
-   if(b.smoke){opacity=Math.round(120*cl(b.life,0,1));rect(x-s/2,y-b.y*k-s/2,s,s*.8,b.color);opacity=256}
+   if(b.fire){
+    const u=cl(b.life/.42,0,1),r=Math.min(32,k*b.s*(.24+.38*sin(u*Math.PI))),v=y-b.y*k
+    opacity=Math.round(238*Math.min(1,u*4))
+    for(const [scale,col] of [[1,'#da3920'],[.76,'#ff912a'],[.46,'#fff6a2']]){
+     const w=r*scale
+     poly(col,x-w,v,x-.6*w,v-.75*w,x+.24*w,v-w,x+.9*w,v-.34*w,x+w,v+.32*w,x+.35*w,v+.8*w,x-.57*w,v+.68*w)
+    }
+    opacity=256
+   }
+   else if(b.smoke){opacity=Math.round(120*cl(b.life,0,1));rect(x-s/2,y-b.y*k-s/2,s,s*.8,b.color);opacity=256}
    else rect(x-s/2,y-b.y*k-s/2,s,s,b.color)
   }])
  }
@@ -3103,7 +3221,7 @@ function view(dir,pan=0){
   let [b,r,q]=proj(z,right?(part?8.33:6.25):-6.18)
   if(b<-q*3||b>640+q*3)continue
   const onLawn=!right&&z>3400&&z<3640
-  if(i%4===0&&z>138&&!onLawn&&(!round||right&&i%8===0)&&(!around||i%8===0)){
+  if(streetLamp(z,right)){
    items.push([d,()=>sprite(lamp,b,r,q*3.55,q*6.9)])
   }else if(!round&&!onLawn&&(
    z<504&&(!right||z>154)&&i%2!==0||
@@ -3523,7 +3641,7 @@ function poster(){
  for(let n=0;n<3;n++)rect(18*small+4,row1+2+n*small*2.4,26*unit-18*small-10-n*unit*2.5,small-1,'#e3624b')
  letters('CHASE',3,row2+8,unit,'#861f39');letters('CHASE',1,row2+4,unit,'#dd4938')
  letters('CHASE',0,row2,unit,grad(row2,7*unit,'#ffe389','#ff942f'));c.restore()
- label('V 0.10.1',462,B-6,10,milk,'right')
+ label('V 0.11.0',462,B-6,10,milk,'right')
 }
 const glyph={C:[31,31,24,24,24,31,31],H:[27,27,27,31,27,27,27],A:[14,31,27,31,31,27,27],S:[31,31,24,31,3,31,31],E:[31,31,24,30,24,31,31],T:[31,31,4,4,4,4,4]}
 function letters(str,x,y,unit,f){
@@ -3554,7 +3672,7 @@ function title(){
  for(let n=0;n<3;n++)rect(84,58+10*n,177-32*n,4,'#e3624b')
  letters('CHASE',8,100,9,'#861f39');letters('CHASE',6,96,9,'#dd4938')
  letters('CHASE',5,92,9,grad(92,63,'#ffe389','#ff942f'));c.restore()
- label('V 0.10.1',615,343,10,milk,'right')
+ label('V 0.11.0',615,343,10,milk,'right')
 }
 // The three lobby shots and the end lettering come from Balík. The
 // four roof shots follow a different delivery on the same terrace.
